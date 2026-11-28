@@ -33,7 +33,7 @@ No build tools or package installation are required.
 
 ## Important before publication
 
-This is a design and interaction prototype, not a live NGO platform. Please confirm Yuvaan's surname and review all founder details before publishing. Founder profile visuals are intentionally typographic placeholders rather than generated portraits. Impact statistics, project history, partner names, registration details, policies, reports and contact information have not been invented and must be added only after verification.
+This is a design and interaction prototype, not a live NGO platform. Yuvaan's surname is listed as Yuvaan S. Kapse; please review all founder details before publishing. Founder profile visuals are intentionally typographic placeholders rather than generated portraits. Impact statistics, project history, partner names, registration details, policies, reports and contact information have not been invented and must be added only after verification.
 
 The enquiry form currently demonstrates front-end validation and a local success state only. It does not send email or store submissions. Connect a secure backend or approved form provider before launch. No payment or donation processing is configured.
 
