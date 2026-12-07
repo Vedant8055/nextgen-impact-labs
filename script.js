@@ -2,35 +2,74 @@
   const menuToggle = document.querySelector('.menu-toggle');
   const nav = document.querySelector('.primary-nav');
   const header = document.querySelector('.site-header');
+  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  const closeMenu = () => {
-    if (!nav || !menuToggle) return;
+  // Page scroll lock shared by the mobile menu and the lightbox. Padding stands in
+  // for the hidden scrollbar so the layout does not jump sideways.
+  let scrollLocks = 0;
+  const lockScroll = () => {
+    if (scrollLocks++ > 0) return;
+    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
+    document.documentElement.style.overflow = 'hidden';
+    if (scrollbarWidth > 0) document.body.style.paddingRight = `${scrollbarWidth}px`;
+  };
+  const unlockScroll = () => {
+    if (scrollLocks === 0 || --scrollLocks > 0) return;
+    document.documentElement.style.overflow = '';
+    document.body.style.paddingRight = '';
+  };
+
+  const closeMenu = ({ restoreFocus = false } = {}) => {
+    if (!nav || !menuToggle || !nav.classList.contains('is-open')) return;
     nav.classList.remove('is-open');
     menuToggle.setAttribute('aria-expanded', 'false');
     menuToggle.setAttribute('aria-label', 'Open navigation');
+    unlockScroll();
+    if (restoreFocus) menuToggle.focus();
   };
 
   if (menuToggle && nav) {
     menuToggle.addEventListener('click', () => {
-      const isOpen = nav.classList.toggle('is-open');
-      menuToggle.setAttribute('aria-expanded', String(isOpen));
-      menuToggle.setAttribute('aria-label', isOpen ? 'Close navigation' : 'Open navigation');
+      if (nav.classList.contains('is-open')) {
+        closeMenu();
+        return;
+      }
+      nav.classList.add('is-open');
+      menuToggle.setAttribute('aria-expanded', 'true');
+      menuToggle.setAttribute('aria-label', 'Close navigation');
+      lockScroll();
     });
-    nav.querySelectorAll('a').forEach(link => link.addEventListener('click', closeMenu));
+    nav.querySelectorAll('a').forEach(link => link.addEventListener('click', () => closeMenu()));
     document.addEventListener('keydown', event => {
-      if (event.key === 'Escape') closeMenu();
+      if (event.key === 'Escape') closeMenu({ restoreFocus: true });
     });
     document.addEventListener('click', event => {
       if (!nav.classList.contains('is-open')) return;
       if (nav.contains(event.target) || menuToggle.contains(event.target)) return;
       closeMenu();
     });
+    window.matchMedia('(min-width: 1121px)').addEventListener('change', event => {
+      if (event.matches) closeMenu();
+    });
   }
+
+  // Run a scroll handler at most once per animation frame, so scrolling never queues extra work.
+  const onScrollFrame = handler => {
+    let queued = false;
+    return () => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        handler();
+      });
+    };
+  };
 
   if (header) {
     const updateHeader = () => header.classList.toggle('is-scrolled', window.scrollY > 8);
     updateHeader();
-    window.addEventListener('scroll', updateHeader, { passive: true });
+    window.addEventListener('scroll', onScrollFrame(updateHeader), { passive: true });
   }
 
   // Nav pill active state: click + document-order scroll spy.
@@ -78,7 +117,7 @@
     if (hashLink) setActiveNavLink(hashLink);
     else syncActiveFromScroll();
 
-    window.addEventListener('scroll', syncActiveFromScroll, { passive: true });
+    window.addEventListener('scroll', onScrollFrame(syncActiveFromScroll), { passive: true });
     window.addEventListener('hashchange', () => {
       const link = sectionNavLinks.find(item => item.getAttribute('href') === window.location.hash);
       if (link) {
@@ -119,24 +158,30 @@
     counterFrames.set(element, requestAnimationFrame(tick));
   };
   const replayCounters = () => counters.forEach(animateCounter);
+  let countersVisible = false;
   let counterLoopStarted = false;
   const startCounterLoop = () => {
     if (counterLoopStarted || !counters.length) return;
     counterLoopStarted = true;
     replayCounters();
-    setInterval(replayCounters, 10000);
+    setInterval(() => {
+      if (document.hidden || !countersVisible) return;
+      replayCounters();
+    }, 10000);
   };
-  if ('IntersectionObserver' in window && counters.length) {
+  if (prefersReducedMotion || !counters.length) {
+    // Final values are already in the markup.
+  } else if ('IntersectionObserver' in window) {
+    const ticker = counters[0].closest('.impact-ticker') || counters[0];
     const counterObserver = new IntersectionObserver(entries => {
       entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          startCounterLoop();
-          counterObserver.disconnect();
-        }
+        countersVisible = entry.isIntersecting;
+        if (countersVisible) startCounterLoop();
       });
     }, { threshold: 0.35, rootMargin: '0px 0px -8% 0px' });
-    counters.forEach(counter => counterObserver.observe(counter));
+    counterObserver.observe(ticker);
   } else {
+    countersVisible = true;
     startCounterLoop();
   }
 
@@ -144,16 +189,19 @@
   const revealTargets = document.querySelectorAll(
     '.mission-card, .leader-card, .pillar-card, .focus-card, .project-card, .process-step, .resource-card, .press-card, .partner-card'
   );
-  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if ('IntersectionObserver' in window && !prefersReducedMotion) {
     document.documentElement.classList.add('reveal-ready');
     revealTargets.forEach(item => item.classList.add('reveal'));
+    // The reveal classes override each card's own hover transform and transition,
+    // so they are removed once the entrance animation (.7s) has finished.
+    const reveal = item => {
+      item.classList.add('is-visible');
+      revealObserver.unobserve(item);
+      window.setTimeout(() => item.classList.remove('reveal', 'is-visible'), 800);
+    };
     const revealObserver = new IntersectionObserver(entries => {
       entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('is-visible');
-          revealObserver.unobserve(entry.target);
-        }
+        if (entry.isIntersecting) reveal(entry.target);
       });
     }, { threshold: 0.08, rootMargin: '0px 0px -6% 0px' });
     revealTargets.forEach(item => revealObserver.observe(item));
@@ -161,10 +209,7 @@
     requestAnimationFrame(() => {
       revealTargets.forEach(item => {
         const rect = item.getBoundingClientRect();
-        if (rect.top < window.innerHeight * 0.92 && rect.bottom > 0) {
-          item.classList.add('is-visible');
-          revealObserver.unobserve(item);
-        }
+        if (rect.top < window.innerHeight * 0.92 && rect.bottom > 0) reveal(item);
       });
     });
   }
@@ -194,18 +239,20 @@
       lightboxImage.alt = content.alt;
       caption.textContent = content.caption;
     };
+    const focusables = [closeButton, prevButton, nextButton];
     const open = index => {
       previousFocus = document.activeElement;
       showItem(index);
       lightbox.classList.add('is-open');
       lightbox.setAttribute('aria-hidden', 'false');
-      document.body.style.overflow = 'hidden';
+      lockScroll();
       closeButton.focus();
     };
     const close = () => {
+      if (!lightbox.classList.contains('is-open')) return;
       lightbox.classList.remove('is-open');
       lightbox.setAttribute('aria-hidden', 'true');
-      document.body.style.overflow = '';
+      unlockScroll();
       if (previousFocus && typeof previousFocus.focus === 'function') previousFocus.focus();
     };
     galleryItems.forEach((item, index) => item.addEventListener('click', () => open(index)));
@@ -218,6 +265,14 @@
       if (event.key === 'Escape') close();
       if (event.key === 'ArrowLeft') showItem(currentIndex - 1);
       if (event.key === 'ArrowRight') showItem(currentIndex + 1);
+      if (event.key === 'Tab') {
+        event.preventDefault();
+        const index = focusables.indexOf(document.activeElement);
+        const nextIndex = event.shiftKey
+          ? (index <= 0 ? focusables.length - 1 : index - 1)
+          : (index + 1) % focusables.length;
+        focusables[nextIndex].focus();
+      }
     });
   }
 })();
