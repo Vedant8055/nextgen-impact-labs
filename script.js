@@ -37,6 +37,7 @@
       nav.classList.add('is-open');
       menuToggle.setAttribute('aria-expanded', 'true');
       menuToggle.setAttribute('aria-label', 'Close navigation');
+      header?.classList.remove('is-nav-hidden');
       lockScroll();
     });
     nav.querySelectorAll('a').forEach(link => link.addEventListener('click', () => closeMenu()));
@@ -67,7 +68,23 @@
   };
 
   if (header) {
-    const updateHeader = () => header.classList.toggle('is-scrolled', window.scrollY > 8);
+    let lastScrollY = window.scrollY;
+    const updateHeader = () => {
+      const y = window.scrollY;
+      header.classList.toggle('is-scrolled', y > 8);
+
+      // Hide the whole navbar while scrolling down; bring it back on scroll up.
+      // Keep it visible near the top and while the mobile menu is open.
+      const menuOpen = nav?.classList.contains('is-open');
+      if (menuOpen || y < 80) {
+        header.classList.remove('is-nav-hidden');
+      } else if (y > lastScrollY + 4) {
+        header.classList.add('is-nav-hidden');
+      } else if (y < lastScrollY - 4) {
+        header.classList.remove('is-nav-hidden');
+      }
+      lastScrollY = y;
+    };
     updateHeader();
     window.addEventListener('scroll', onScrollFrame(updateHeader), { passive: true });
   }
