@@ -497,20 +497,34 @@ h1, h2, h3 { font-family: var(--font-display); }
   border-radius: 22px;
   background: #fff;
   box-shadow: 0 22px 48px rgba(13, 59, 34, .14);
+  transition: transform .35s ease, box-shadow .35s ease;
 }
 .snapshot-thumb img {
   width: 100%;
   aspect-ratio: 4 / 5;
   object-fit: cover;
+  transition: transform .7s cubic-bezier(.2, .7, .2, 1);
 }
 .snapshot-thumb:first-child {
-  transform: translateY(22px) rotate(-2deg);
+  transform: translateY(28px) rotate(-2deg);
 }
 .snapshot-thumb:last-child {
-  transform: translateY(-8px) rotate(2.5deg);
+  transform: translateY(16px) rotate(2.5deg);
 }
-.snapshot-thumb:first-child img { object-position: 58% 40%; }
-.snapshot-thumb:last-child img { object-position: 35% 30%; }
+.snapshot-thumb:hover {
+  box-shadow: 0 30px 56px rgba(13, 59, 34, .22);
+}
+.snapshot-thumb:first-child:hover {
+  transform: translateY(16px) rotate(-1deg) scale(1.04);
+}
+.snapshot-thumb:last-child:hover {
+  transform: translateY(4px) rotate(1.5deg) scale(1.04);
+}
+.snapshot-thumb:hover img {
+  transform: scale(1.06);
+}
+.snapshot-thumb:first-child img { object-position: 58% 22%; }
+.snapshot-thumb:last-child img { object-position: 35% 16%; }
 .snapshot-thumb figcaption {
   position: absolute;
   left: 12px;
@@ -1994,7 +2008,7 @@ h1, h2, h3 { font-family: var(--font-display); }
 /* Touch screens: a tap leaves :hover applied, so cards would stay lifted. */
 @media (hover: none) {
   .pillar-card:hover, .mission-card:hover, .resource-card:hover, .process-step:hover, .focus-card:hover, .leader-card:hover, .gallery-item:hover,
-  .snapshot-about-meta > div:hover,
+  .snapshot-about-meta > div:hover, .snapshot-thumb:hover, .snapshot-thumb:hover img,
   .button:hover, .nav-cta:hover, .nav-links > a:hover,
   .pillar-card:hover .pillar-icon, .mission-card:hover .card-spark, .project-card:hover .project-image img { transform: none; }
 }
